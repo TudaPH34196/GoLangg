@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Quản Lý Người Dùng</title>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+    <div class="container">
+        <nav class="navbar">
+            <div class="nav-brand">Hệ Thống Quản Lý Người Dùng</div>
+            
+            <div class="nav-menu" id="guestNav">
+                <a href="/" class="nav-link active">Trang Chính</a>
+                <a href="/register" class="nav-link">Đăng Ký</a>
+                <a href="/login" class="nav-link">Đăng Nhập</a>
+            </div>
+
+            <div class="nav-menu" id="authNav" style="display:none;">
+                <a href="/" class="nav-link active">Trang Chính</a>
+                <a href="#" id="permissionLink" class="nav-link" style="display:none;">Phân Quyền</a>
+                <div class="nav-user">
+                    <img id="userAvatar" src="/static/default-avatar.png" alt="Avatar" class="avatar-small" title="Bấm để vào trang cá nhân">
+                    <span id="userName" class="user-name"></span>
+                    <a href="#" id="logoutBtn" class="nav-link">Đăng Xuất</a>
+                </div>
+            </div>
+        </nav>
+
+        <div class="main-content">
+            <section class="hero">
+                <h1>Chào Mừng Đến Hệ Thống Quản Lý Người Dùng</h1>
+                <p id="heroSubtitle">Nền tảng an toàn, đáng tin cậy để quản lý tài khoản và quyền truy cập</p>
+                <div class="hero-buttons" id="heroButtons">
+                    <a href="/register" class="btn btn-primary">Tạo Tài Khoản</a>
+                    <a href="/login" class="btn btn-secondary">Đăng Nhập</a>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+    <script>
+        const token = localStorage.getItem('token');
+        const userName = localStorage.getItem('user_name');
+        const userAvatar = localStorage.getItem('user_avatar');
+        const isSuperAdmin = localStorage.getItem('is_super_admin') === 'true';
+
+        if (token) {
+            document.getElementById('guestNav').style.display = 'none';
+            document.getElementById('authNav').style.display = 'flex';
+            document.getElementById('userName').textContent = userName || 'User';
+            
+            if (isSuperAdmin) {
+                document.getElementById('permissionLink').style.display = 'inline-block';
+            }
+
+            if (userAvatar && userAvatar !== '') {
+                document.getElementById('userAvatar').src = '/' + userAvatar;
+            }
+
+            document.getElementById('heroButtons').style.display = 'none';
+            document.getElementById('heroSubtitle').style.display = 'none';
+        }
+
+        document.getElementById('userAvatar').addEventListener('click', function() {
+            if (token) {
+                window.location.href = '/profile';
+            }
+        });
+
+        document.getElementById('permissionLink').addEventListener('click', function(e) {
+            e.preventDefault();
+            window.location.href = '/admin/permissions';
+        });
+
+        document.getElementById('logoutBtn').addEventListener('click', function(e) {
+            e.preventDefault();
+            localStorage.clear();
+            window.location.href = '/';
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trang Cá Nhân - Hệ Thống Quản Lý Người Dùng</title>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+    <div class="container">
+        <nav class="navbar">
+            <div class="nav-brand">Hệ Thống Quản Lý Người Dùng</div>
+            <div class="nav-menu">
+                <a href="/" class="nav-link">Trang Chính</a>
+                <a href="#" id="permissionLink" class="nav-link" style="display:none;">Phân Quyền</a>
+                <div class="nav-user">
+                    <img id="userAvatar" src="/static/default-avatar.png" alt="Avatar" class="avatar-small">
+                    <span id="userName" class="user-name"></span>
+                    <a href="#" id="navLogoutBtn" class="nav-link">Đăng Xuất</a>
+                </div>
+            </div>
+        </nav>
+
+        <div class="main-content profile-content">
+            <div class="profile-container">
+                <h2>Thông Tin Cá Nhân</h2>
+
+                <div class="profile-section">
+                    <h3>Ảnh Đại Diện</h3>
+                    <div class="avatar-container">
+                        <img id="avatarImage" src="/static/default-avatar.png" alt="Avatar" class="avatar">
+                        <div class="avatar-upload">
+                            <input type="file" id="avatarInput" accept="image/*" style="display:none;">
+                            <button type="button" class="btn btn-secondary" onclick="document.getElementById('avatarInput').click()">
+                                Chọn Ảnh
+                            </button>
+                            <span class="hint">Kích thước tối đa 5MB, định dạng: JPG, PNG, GIF</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="profile-section">
+                    <h3>Thông Tin Cơ Bản</h3>
+                    <form id="profileForm" class="form">
+                        <div class="form-group">
+                            <label for="fullName">Họ và Tên</label>
+                            <input type="text" id="fullName" name="fullName" placeholder="Nhập họ và tên">
+                            <span class="error-message" id="fullNameError"></span>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="email">Email</label>
+                            <input type="email" id="email" name="email" readonly placeholder="Email (không thể thay đổi)">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="phone">Số Điện Thoại</label>
+                            <input type="tel" id="phone" name="phone" readonly placeholder="Số điện thoại (không thể thay đổi)">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="createdAt">Ngày Tạo Tài Khoản</label>
+                            <input type="text" id="createdAt" name="createdAt" readonly>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary">Cập Nhật Thông Tin</button>
+                    </form>
+                </div>
+
+                <div class="profile-section">
+                    <h3>Quyền Hạn</h3>
+                    <div id="permissionsContainer" class="permissions-grid">
+                    </div>
+                    <div id="adminStatus" style="display:none;" class="admin-badge">
+                        🔒 Super Admin
+                    </div>
+                </div>
+
+                <button type="button" class="btn btn-danger" id="logoutBtnProfile">Đăng Xuất</button>
+            </div>
+
+            <div id="successMessage" class="success-message" style="display:none;"></div>
+            <div id="errorMessage" class="error-message-box" style="display:none;"></div>
+        </div>
+    </div>
+
+    <script>
+        function checkAuth() {
+            const token = localStorage.getItem('token');
+            if (!token) {
+                window.location.href = '/login';
+                return false;
+            }
+            return true;
+        }
+
+        checkAuth();
+
+        const token = localStorage.getItem('token');
+        const userId = localStorage.getItem('user_id');
+        const isSuperAdmin = localStorage.getItem('is_super_admin') === 'true';
+
+        document.getElementById('userName').textContent = localStorage.getItem('user_name') || 'User';
+        const userAvatar = localStorage.getItem('user_avatar');
+        if (userAvatar && userAvatar !== '') {
+            document.getElementById('userAvatar').src = '/' + userAvatar;
+        }
+
+        if (isSuperAdmin) {
+            document.getElementById('permissionLink').style.display = 'inline-block';
+        }
+
+        document.getElementById('userAvatar').addEventListener('click', function() {
+            window.location.href = '/profile';
+        });
+
+        document.getElementById('permissionLink').addEventListener('click', function(e) {
+            e.preventDefault();
+            window.location.href = '/admin/permissions';
+        });
+
+        async function loadProfile() {
+            try {
+                console.log('[DEBUG] Loading profile...');
+                const response = await fetch('/api/user/profile', {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+
+                if (!response.ok) {
+                    if (response.status === 401) {
+                        localStorage.removeItem('token');
+                        window.location.href = '/login';
+                        return;
+                    }
+                    if (response.status === 403) {
+                        showError('Bạn không có quyền truy cập trang này');
+                        setTimeout(() => {
+                            localStorage.clear();
+                            window.location.href = '/login';
+                        }, 2000);
+                        return;
+                    }
+                    throw new Error('Không thể tải thông tin');
+                }
+
+                const data = await response.json();
+                console.log('[DEBUG] Profile data:', data);
+                const user = data.data;
+
+                document.getElementById('fullName').value = user.full_name || '';
+                document.getElementById('email').value = user.email || '';
+                document.getElementById('phone').value = user.phone_number || '';
+                document.getElementById('createdAt').value = new Date(user.created_at).toLocaleString('vi-VN');
+
+                if (user.avatar_url) {
+                    document.getElementById('avatarImage').src = '/' + user.avatar_url;
+                }
+
+                loadPermissions();
+            } catch (error) {
+                console.error('Error loading profile:', error);
+                showError('Không thể tải thông tin hồ sơ');
+            }
+        }
+
+        async function loadPermissions() {
+            try {
+                const response = await fetch('/api/user/permissions', {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+
+                if (!response.ok) throw new Error('Không thể tải quyền');
+
+                const data = await response.json();
+                const permissionsData = data.data;
+
+                if (permissionsData.is_super_admin) {
+                    document.getElementById('adminStatus').style.display = 'block';
+                }
+
+                const hasEditPermission = permissionsData.permissions && permissionsData.permissions.some(p => p.value === 2);
+                if (!hasEditPermission && !permissionsData.is_super_admin) {
+                    const submitBtn = document.querySelector('#profileForm button[type="submit"]');
+                    if (submitBtn) {
+                        submitBtn.disabled = true;
+                        submitBtn.style.opacity = '0.5';
+                        submitBtn.style.cursor = 'not-allowed';
+                        submitBtn.title = 'Bạn không có quyền chỉnh sửa thông tin';
+                    }
+                }
+
+                const container = document.getElementById('permissionsContainer');
+                container.innerHTML = '';
+
+                if (permissionsData.permissions && permissionsData.permissions.length > 0) {
+                    permissionsData.permissions.forEach(perm => {
+                        const permDiv = document.createElement('div');
+                        permDiv.className = 'permission-item';
+                        permDiv.textContent = '✓ ' + perm.name;
+                        container.appendChild(permDiv);
+                    });
+                } else {
+                    container.innerHTML = '<p>Không có quyền hạn</p>';
+                }
+            } catch (error) {
+                console.error('Error loading permissions:', error);
+            }
+        }
+
+        document.getElementById('profileForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const fullName = document.getElementById('fullName').value.trim();
+
+            if (!fullName) {
+                showError('Họ và tên không được để trống');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/user/profile', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ full_name: fullName })
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    if (response.status === 403) {
+                        throw new Error('Bạn không có quyền chỉnh sửa thông tin cá nhân');
+                    }
+                    throw new Error(errorData.error || 'Không thể cập nhật');
+                }
+
+                const data = await response.json();
+                console.log('[DEBUG] Update response:', data);
+                
+                showSuccess('Cập nhật thông tin thành công');
+                if (data.data) {
+                    document.getElementById('fullName').value = data.data.full_name || '';
+                }
+            } catch (error) {
+                console.error('[ERROR] Update profile failed:', error);
+                showError(error.message);
+            }
+        });
+
+        document.getElementById('avatarInput').addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const maxSize = 5 * 1024 * 1024;
+            const validTypes = ['image/jpeg', 'image/png', 'image/gif'];
+
+            if (file.size > maxSize) {
+                showError('File quá lớn, tối đa 5MB');
+                return;
+            }
+
+            if (!validTypes.includes(file.type)) {
+                showError('Định dạng file không hỗ trợ');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('avatar', file);
+
+            try {
+                const response = await fetch('/api/user/avatar', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: formData
+                });
+
+                if (!response.ok) throw new Error('Không thể upload ảnh');
+
+                const data = await response.json();
+                document.getElementById('avatarImage').src = '/' + data.data.avatar_url;
+                localStorage.setItem('user_avatar', data.data.avatar_url);
+                document.getElementById('userAvatar').src = '/' + data.data.avatar_url;
+                showSuccess('Upload ảnh đại diện thành công');
+            } catch (error) {
+                showError(error.message);
+            }
+        });
+
+        function logout() {
+            localStorage.clear();
+            window.location.href = '/';
+        }
+
+        document.getElementById('navLogoutBtn').addEventListener('click', function(e) {
+            e.preventDefault();
+            logout();
+        });
+
+        document.getElementById('logoutBtnProfile').addEventListener('click', logout);
+
+        function showSuccess(message) {
+            const successEl = document.getElementById('successMessage');
+            successEl.textContent = message;
+            successEl.style.display = 'block';
+            setTimeout(() => {
+                successEl.style.display = 'none';
+            }, 3000);
+        }
+
+        function showError(message) {
+            const errorEl = document.getElementById('errorMessage');
+            errorEl.textContent = message;
+            errorEl.style.display = 'block';
+            setTimeout(() => {
+                errorEl.style.display = 'none';
+            }, 3000);
+        }
+
+        loadProfile();
+    </script>
+</body>
+</html>

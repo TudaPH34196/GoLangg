@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đăng Nhập - Hệ Thống Quản Lý Người Dùng</title>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+    <div class="container">
+        <nav class="navbar">
+            <div class="nav-brand">Hệ Thống Quản Lý Người Dùng</div>
+            <div class="nav-menu">
+                <a href="/" class="nav-link">Trang Chính</a>
+                <a href="/register" class="nav-link">Đăng Ký</a>
+                <a href="/login" class="nav-link active">Đăng Nhập</a>
+            </div>
+        </nav>
+
+        <div class="main-content">
+            <div class="form-container">
+                <h2>Đăng Nhập</h2>
+                
+                <form id="loginForm" class="form">
+                    <div class="form-group">
+                        <label for="emailOrPhone">Email hoặc Số Điện Thoại *</label>
+                        <input type="text" id="emailOrPhone" name="emailOrPhone" required placeholder="Nhập email hoặc số điện thoại">
+                        <span class="error-message" id="emailOrPhoneError"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="password">Mật Khẩu *</label>
+                        <input type="password" id="password" name="password" required placeholder="Nhập mật khẩu">
+                        <span class="error-message" id="passwordError"></span>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-block">Đăng Nhập</button>
+                </form>
+
+                <div class="form-footer">
+                    Chưa có tài khoản? <a href="/register" class="link">Tạo tài khoản</a>
+                </div>
+
+                <div id="successMessage" class="success-message" style="display:none;">
+                    Đăng nhập thành công! Chuyển hướng...
+                </div>
+                <div id="errorMessage" class="error-message-box" style="display:none;"></div>
+
+                <div class="test-account">
+                    <h4>Tài Khoản Test:</h4>
+                    <p><strong>Email:</strong> admin@example.com</p>
+                    <p><strong>Mật khẩu:</strong> Admin@12345</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            document.querySelectorAll('.error-message').forEach(el => el.textContent = '');
+            document.getElementById('errorMessage').style.display = 'none';
+            document.getElementById('successMessage').style.display = 'none';
+
+            const emailOrPhone = document.getElementById('emailOrPhone').value.trim();
+            const password = document.getElementById('password').value;
+
+            let isValid = true;
+
+            if (!emailOrPhone) {
+                document.getElementById('emailOrPhoneError').textContent = 'Email hoặc số điện thoại không được để trống';
+                isValid = false;
+            }
+
+            if (!password) {
+                document.getElementById('passwordError').textContent = 'Mật khẩu không được để trống';
+                isValid = false;
+            }
+
+            if (!isValid) return;
+
+            try {
+                const response = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        email_or_phone: emailOrPhone,
+                        password: password
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Đăng nhập thất bại');
+                }
+
+                localStorage.setItem('token', data.data.token);
+                localStorage.setItem('user_id', data.data.user_id);
+                localStorage.setItem('user_name', data.data.full_name);
+                localStorage.setItem('user_email', data.data.email);
+                localStorage.setItem('is_super_admin', data.data.is_super_admin ? 'true' : 'false');
+                localStorage.setItem('permissions', data.data.permissions || 0);
+                if (data.data.avatar_url) {
+                    localStorage.setItem('user_avatar', data.data.avatar_url);
+                }
+
+                const isSuperAdmin = !!data.data.is_super_admin;
+                const permissions = data.data.permissions || 0;
+                const canViewProfile = isSuperAdmin || ((permissions & 1) !== 0); // 1 = PermissionReadProfile
+
+                if (!canViewProfile) {
+                    localStorage.clear();
+                    alert('Bạn không có truy cập trang này. Vui lòng liên hệ quản trị viên.');
+                    window.location.href = '/login';
+                    return;
+                }
+
+                document.getElementById('successMessage').style.display = 'block';
+                setTimeout(() => {
+                    window.location.href = '/profile';
+                }, 1500);
+            } catch (error) {
+                document.getElementById('errorMessage').textContent = error.message;
+                document.getElementById('errorMessage').style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>

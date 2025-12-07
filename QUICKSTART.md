@@ -12,7 +12,7 @@ CREATE DATABASE GolangDB;
 ```env
 DB_SERVER=localhost\SQLEXPRESS
 DB_USER=sa
-DB_PASSWORD=YourPassword
+DB_PASSWORD=Dinhanhtu2004
 DB_NAME=GolangDB
 ```
 
@@ -23,7 +23,6 @@ DB_NAME=GolangDB
 
 ### Bước 4: Tải Dependencies
 ```bash
-cd d:\Freelance\GoLang
 go mod download
 go mod tidy
 ```
